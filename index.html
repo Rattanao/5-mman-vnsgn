@@ -93,7 +93,7 @@ details summary { cursor: pointer; color: var(--muted); }
 </head>
 <body>
 <header class="bar"><div class="brand"><span class="logo-badge"><img src="assets/hal-logo.png" alt="Heung A Line"></span><h1>MMAN — ตัด B/L + Change Status → <span id="outName">MMAN_LCH.txt</span></h1></div>
-  <div class="by">Project by Ms. Rattana Mudlae<br>Position Import DOC.<br><span style="opacity:.75;font-size:12px">เวอร์ชัน 11/11/2026 · SHED 2 ช่อง + คู่มือ</span></div>
+  <div class="by">Project by Ms. Rattana Mudlae<br>Position Import DOC.<br><span style="opacity:.75;font-size:12px">เวอร์ชัน 04/12/2026 · ตัดเศษชื่อท้ายชื่อ</span></div>
 </header>
 <main>
   <div class="card">
@@ -227,6 +227,14 @@ function fixNames(line) {
     return null;
   };
   const lead = full => (full.match(/^\s*\S+(?: \S+)*/) || [""])[0];  // name before the first double space
+  const dropTail = (rest, name) => {  // broken piece of the name left after it: "...LTD.(TPT)  TPT)" -> drop "TPT)"
+    const m = rest.match(/^(\s*)(\S+(?: \S+)*)/);
+    if (m && m[2].length < name.length && name.endsWith(m[2])) {
+      const after = rest.slice(m[0].length);
+      return after.trim() ? m[1] + after.replace(/^ +/, "") : "";
+    }
+    return rest;
+  };
   let nw = words(oldN);
   if (!nw) nw = words(prefix(nFull, words(oldC)) || "");  // no notify name: the name written at 1765
   if (!nw) return [line, "differ"];
@@ -237,13 +245,13 @@ function fixNames(line) {
   let part = oldC ? prefix(cFull, words(oldC)) : null;
   if (part === null && cFull.trim()) part = lead(cFull);  // a different name sits there: replace it anyway
   if (part !== null) {
-    const nf = nw + cFull.slice(part.length);
+    const nf = nw + dropTail(cFull.slice(part.length), nw);
     if (!nf.slice(NAME.W_FULL).trim()) out = setAt(out, NAME.C_FULL, nf.slice(0, NAME.W_FULL).padEnd(NAME.W_FULL));
   }
   part = prefix(nFull, words(oldC)) ?? prefix(nFull, words(oldN));
   if (part === null) part = lead(nFull);  // a different name (or nothing) sits there: replace it anyway
   if (part !== null) {
-    const nf = nw + nFull.slice(part.length);
+    const nf = nw + dropTail(nFull.slice(part.length), nw);
     if (!nf.slice(NAME.W_FULL).trim()) out = setAt(out, NAME.N_FULL, nf.slice(0, NAME.W_FULL).padEnd(NAME.W_FULL));
   }
   return [out, out === line ? "same" : "changed"];

@@ -108,6 +108,14 @@ def fix_names(line: str):
         m = re.match(r"\s*\S+(?: \S+)*", full)
         return m.group(0) if m else ""
 
+    def drop_tail(rest, name):
+        """Remove a broken piece of the name left right after it (e.g. "...LTD.(TPT)  TPT)" -> "...LTD.(TPT)")."""
+        m = re.match(r"(\s*)(\S+(?: \S+)*)", rest)
+        if m and len(m.group(2)) < len(name) and name.endswith(m.group(2)):
+            after = rest[m.end():]
+            return (m.group(1) + after.lstrip(" ")) if after.strip() else ""
+        return rest
+
     new = " ".join(old_n.split())
     if not new:  # no notify name: fall back to the name written at 1764
         new = " ".join((prefix(n_full, " ".join(old_c.split())) or "").split())
@@ -122,7 +130,7 @@ def fix_names(line: str):
     if old_part is None and c_full.strip():
         old_part = lead(c_full)  # a different name sits there: replace its name part anyway
     if old_part is not None:
-        nf = new + c_full[len(old_part):]
+        nf = new + drop_tail(c_full[len(old_part):], new)
         if not nf[W_FULL:].strip():
             out = set_at(out, COL_C_FULL, nf[:W_FULL].ljust(W_FULL))
     # name part of the notify name+address (1764): the old consignee or the old notify name
@@ -130,7 +138,7 @@ def fix_names(line: str):
     if old_part is None:
         old_part = lead(n_full)  # a different name (or nothing) sits there: replace its name part anyway
     if old_part is not None:
-        nf = new + n_full[len(old_part):]
+        nf = new + drop_tail(n_full[len(old_part):], new)
         if not nf[W_FULL:].strip():
             out = set_at(out, COL_N_FULL, nf[:W_FULL].ljust(W_FULL))
     return out, "changed" if out != line else "same"
