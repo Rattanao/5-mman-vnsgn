@@ -93,7 +93,7 @@ details summary { cursor: pointer; color: var(--muted); }
 </head>
 <body>
 <header class="bar"><div class="brand"><span class="logo-badge"><img src="assets/hal-logo.png" alt="Heung A Line"></span><h1>MMAN — ตัด B/L + Change Status → <span id="outName">MMAN_LCH.txt</span></h1></div>
-  <div class="by">Project by Ms. Rattana Mudlae<br>Position Import DOC.<br><span style="opacity:.75;font-size:12px">เวอร์ชัน 04/12/2026 · ตัดเศษชื่อท้ายชื่อ</span></div>
+  <div class="by">Project by Ms. Rattana Mudlae<br>Position Import DOC.<br><span style="opacity:.75;font-size:12px">เวอร์ชัน 04/12/2026 · ชื่อ 4 จุดไม่มีที่อยู่</span></div>
 </header>
 <main>
   <div class="card">
@@ -162,7 +162,7 @@ details summary { cursor: pointer; color: var(--muted); }
         <li>col 844-845 = อักษร 2 ตัวแรกของ POL (แทน TH)</li>
         <li>บรรทัดตู้ = Status จากคอลัมน์ B (เช่น 8&nbsp;&nbsp;N → 9&nbsp;&nbsp;N) ว่าง = คงเดิม</li>
         <li>หน่วยหีบห่อ PG → PX ทุก B/L · ตัวอักษร O หน้า description (col 3804) → 5 เฉพาะ B/L ที่ Status 9 N · B/L อื่น O คงเดิม (TRANSIT/TRANSHIPMENT ใช้ 7/3/L ตามข้อด้านล่าง)</li>
-        <li>ชื่อ consignee (col 881, 974) และชื่อ notify (col 1765) = ตามชื่อ notify ที่ col 1672 (ตำแหน่ง TH+ชื่อ) เสมอ เว้นวรรค 1 เคาะเท่านั้น ทุก B/L (BKK และ LCH) · ที่ col 974 และ 1765 แก้เฉพาะส่วนชื่อ ที่อยู่ต่อท้ายคงไว้ · ยกเว้น B/L TRANSIT/TRANSHIPMENT ห้ามแก้ คงเดิม</li>
+        <li>ชื่อ consignee (col 881, 974) และชื่อ notify (col 1765) = ตามชื่อ notify ที่ col 1672 (ตำแหน่ง TH+ชื่อ) เสมอ เว้นวรรค 1 เคาะเท่านั้น ทุก B/L · col 974 และ 1765 เหลือชื่ออย่างเดียว ที่อยู่หรืออะไรต่อท้ายลบทิ้งทั้งหมด · ยกเว้น B/L TRANSIT/TRANSHIPMENT ห้ามแก้ คงเดิม</li>
         <li>B/L TRANSIT/TRANSHIPMENT: col 1670-1671 (TH หน้าชื่อ notify) = ประเทศปลายทาง LA=LAO · MM=MYANMAR · KH=CAMBODIA · CN=CHINA · PG=PAPUA NEW GUINEA · MY=MALAYSIA</li>
         <li>ทุก B/L ยกเว้น TRANSIT/TRANSHIPMENT: ลบเลขภาษี notify (col 1742-1754) และที่อยู่ consignee (col 1416-1669) / notify (col 2207-2460) · เลขภาษี consignee และรหัสสาขาคงไว้</li>
         <li>B/L TRANSIT/TRANSHIPMENT: col 3804 (ตัวอักษรหน้า description) TRANSIT = 7 · TRANSIT ไป LAOS = ตาม "CARGO MOVEMENT = L / 7" ใน MMAN (ไม่มี = 7) · TRANSHIPMENT = 3 · B/L อื่น O คงเดิม (Status 9 N = 5)</li>
@@ -226,34 +226,15 @@ function fixNames(line) {
     }
     return null;
   };
-  const lead = full => (full.match(/^\s*\S+(?: \S+)*/) || [""])[0];  // name before the first double space
-  const dropTail = (rest, name) => {  // broken piece of the name left after it: "...LTD.(TPT)  TPT)" -> drop "TPT)"
-    const m = rest.match(/^(\s*)(\S+(?: \S+)*)/);
-    if (m && m[2].length < name.length && name.endsWith(m[2])) {
-      const after = rest.slice(m[0].length);
-      return after.trim() ? m[1] + after.replace(/^ +/, "") : "";
-    }
-    return rest;
-  };
   let nw = words(oldN);
   if (!nw) nw = words(prefix(nFull, words(oldC)) || "");  // no notify name: the name written at 1765
   if (!nw) return [line, "differ"];
   nw = nw.slice(0, NAME.W);
   let out = setAt(line, NAME.C_NAME, nw.padEnd(NAME.W));
   out = setAt(out, NAME.N_NAME, nw.padEnd(NAME.W));
-  const cFull = out.slice(NAME.C_FULL, NAME.C_FULL + NAME.W_FULL);
-  let part = oldC ? prefix(cFull, words(oldC)) : null;
-  if (part === null && cFull.trim()) part = lead(cFull);  // a different name sits there: replace it anyway
-  if (part !== null) {
-    const nf = nw + dropTail(cFull.slice(part.length), nw);
-    if (!nf.slice(NAME.W_FULL).trim()) out = setAt(out, NAME.C_FULL, nf.slice(0, NAME.W_FULL).padEnd(NAME.W_FULL));
-  }
-  part = prefix(nFull, words(oldC)) ?? prefix(nFull, words(oldN));
-  if (part === null) part = lead(nFull);  // a different name (or nothing) sits there: replace it anyway
-  if (part !== null) {
-    const nf = nw + dropTail(nFull.slice(part.length), nw);
-    if (!nf.slice(NAME.W_FULL).trim()) out = setAt(out, NAME.N_FULL, nf.slice(0, NAME.W_FULL).padEnd(NAME.W_FULL));
-  }
+  // consignee name+address (974) and notify name+address (1765) = the name only, the rest blank
+  out = setAt(out, NAME.C_FULL, nw.padEnd(NAME.W_FULL));
+  out = setAt(out, NAME.N_FULL, nw.padEnd(NAME.W_FULL));
   return [out, out === line ? "same" : "changed"];
 }
 let txtBuf = null, listRows = null, outBytes = null, cutBuf = null;
