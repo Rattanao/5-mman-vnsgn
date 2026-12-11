@@ -118,16 +118,24 @@ def fix_names(line: str):
     return out, "changed" if out != line else "same"
 
 
-def map_columns(headers: list) -> list:
-    """Name columns A-C by their header text, so any order works
-    (KMBK form: B/L No., Status, POL; SUR form: POL, Status, B/L No.)."""
-    names = []
-    for h in headers:
-        k = re.sub(r"[^a-z]", "", str(h).lower())
-        names.append("bl" if k.startswith("bl") else "status" if k.startswith("status") else "pol" if k.startswith("pol") else None)
-    if sorted(n for n in names if n) == ["bl", "pol", "status"]:
-        return names
-    return ["bl", "status", "pol"]  # no recognisable headers: default order A=B/L, B=Status, C=POL
+def find_columns(headers: list) -> dict:
+    """{'bl', 'status', 'pol'} -> column index, found by header name (any order, any column;
+    columns A-C are searched first, an exact name before a name that only starts with it).
+    Status is optional: -1 = the list has no Status column (statuses stay as in the file).
+    No recognisable B/L + POL headers: A=B/L, B=Status, C=POL (old default)."""
+    keys = [re.sub(r"[^a-z]", "", str(h).lower()) for h in headers]
+
+    def find(p):
+        for rng in (range(min(3, len(keys))), range(len(keys))):
+            for test in (lambda k: k == p or k == p + "no", lambda k: k.startswith(p)):
+                for i in rng:
+                    if test(keys[i]):
+                        return i
+        return -1
+    ci = {"bl": find("bl"), "status": find("status"), "pol": find("pol")}
+    if ci["bl"] < 0 or ci["pol"] < 0:
+        return {"bl": 0, "status": 1, "pol": 2}
+    return ci
 
 
 def norm_status(st: str) -> str:
@@ -141,23 +149,25 @@ def norm_status(st: str) -> str:
 
 
 def read_list(path: Path) -> dict:
-    """{base B/L: (status, POL, DG)}; DG = the list has a non-blank "DG" column for that B/L."""
+    """{base B/L: (status, POL, DG)}; DG = the list has a non-blank "DG" column for that B/L.
+    The Status column is optional (no column / blank = keep the status in the file)."""
     if path.suffix.lower() == ".csv":
         df = pd.read_csv(path, header=0, dtype=str)
     else:
         df = pd.read_excel(path, header=0, dtype=str)
     dg_col = next((c for c in df.columns if re.sub(r"[^a-z]", "", str(c).lower()) == "dg"), None)
-    dg = df[dg_col].fillna("").str.strip() != "" if dg_col is not None else pd.Series(False, index=df.index)
-    df = df.iloc[:, :3].copy()
-    df["dg"] = dg
-    df.columns = map_columns(list(df.columns[:3])) + ["dg"]
+    ci = find_columns(list(df.columns))
     cfg = {}
-    for r in df.itertuples():
-        if not isinstance(r.bl, str) or not r.bl.strip():
+    for _, r in df.iterrows():
+        bl = r.iloc[ci["bl"]]
+        if not isinstance(bl, str) or not bl.strip():
             continue
-        st = norm_status(r.status) if isinstance(r.status, str) and r.status.strip() else None
-        pol = r.pol.strip().upper() if isinstance(r.pol, str) else ""
-        cfg[r.bl.strip()] = (st, pol, bool(r.dg))
+        st = r.iloc[ci["status"]] if ci["status"] >= 0 else None
+        st = norm_status(st) if isinstance(st, str) and st.strip() else None
+        pol = r.iloc[ci["pol"]]
+        pol = pol.strip().upper() if isinstance(pol, str) else ""
+        dg = dg_col is not None and isinstance(r[dg_col], str) and r[dg_col].strip() != ""
+        cfg[bl.strip()] = (st, pol, dg)
     return cfg
 
 

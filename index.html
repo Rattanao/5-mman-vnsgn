@@ -93,7 +93,7 @@ details summary { cursor: pointer; color: var(--muted); }
 </head>
 <body>
 <header class="bar"><div class="brand"><span class="logo-badge"><img src="assets/hal-logo.png" alt="Heung A Line"></span><h1>MMAN — ตัด B/L + Change Status → <span id="outName">MMAN_LCH.txt</span></h1></div>
-  <div class="by">Project by Ms. Rattana Mudlae<br>Position Import DOC.<br><span style="opacity:.75;font-size:12px">เวอร์ชัน 04/12/2026 · ชื่อ 4 จุดไม่มีที่อยู่</span></div>
+  <div class="by">Project by Ms. Rattana Mudlae<br>Position Import DOC.<br><span style="opacity:.75;font-size:12px">เวอร์ชัน 11/12/2026 · ไม่มีช่อง Status ก็ทำได้</span></div>
 </header>
 <main>
   <div class="card">
@@ -260,21 +260,27 @@ bindDrop("dropList", "inList", "fnList", async f => {
   const wb = /\.csv$/i.test(f.name) ? XLSX.read(new TextDecoder().decode(buf), { type: "string", raw: true })
                                      : XLSX.read(buf, { type: "array" });
   const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, raw: false, defval: "" });
-  // find columns A-C by header name, so any order works (KMBK: B/L, Status, POL · SUR: POL, Status, B/L)
+  // find the columns by header name, any order, any column (A-C first; KMBK: B/L, Status, POL · SUR: POL, Status, B/L)
+  // Status is optional: no Status column = statuses stay as in the file
   const key = h => String(h).toLowerCase().replace(/[^a-z]/g, "");
-  const head = (rows[0] || []).slice(0, 3).map(key);
-  const find = p => head.findIndex(h => h.startsWith(p));
+  const head = (rows[0] || []).map(key);
+  const find = p => {
+    for (const n of [Math.min(3, head.length), head.length])
+      for (const test of [k => k === p || k === p + "no", k => k.startsWith(p)])
+        for (let i = 0; i < n; i++) if (test(head[i])) return i;
+    return -1;
+  };
   let ci = { bl: find("bl"), st: find("status"), pol: find("pol") };
-  const dgCol = (rows[0] || []).map(key).indexOf("dg");  // SUR form has a DG column ("DG:3  UN:1245")
-  if (Object.values(ci).some(i => i < 0)) ci = { bl: 0, st: 1, pol: 2 };
+  const dgCol = head.indexOf("dg");  // SUR form has a DG column ("DG:3  UN:1245")
+  if (ci.bl < 0 || ci.pol < 0) ci = { bl: 0, st: 1, pol: 2 };
   const cfg = {};
   rows.slice(1).forEach(r => {
     const bl = String(r[ci.bl] || "").trim();
     if (!bl) return;
-    const st = normStatus(String(r[ci.st] || ""));
+    const st = ci.st >= 0 ? normStatus(String(r[ci.st] || "")) : null;
     cfg[bl] = { status: st, pol: String(r[ci.pol] || "").trim().toUpperCase(), dg: dgCol >= 0 && String(r[dgCol] || "").trim() !== "" };
   });
-  if (!Object.keys(cfg).length) throw new Error("ไม่พบข้อมูลในคอลัมน์ A-C");
+  if (!Object.keys(cfg).length) throw new Error("ไม่พบข้อมูล B/L No. / POL ในไฟล์ STATUS");
   listRows = cfg;
 });
 

@@ -16,8 +16,10 @@ broke CRLF).
   **last B/L to keep** ("ถึง B/L", e.g. `HASLS21260801762`). No end B/L = keep through the last line.
   If the user asks for "Change status" only (no cut), pass `""` as the first B/L. Otherwise, if no
   B/L was given, ask. Don't guess.
-- List file: only columns A-C are used, found **by header name** (B/L No., Status, POL in any
-  order, e.g. `SUR.xls` = POL, Status, B/L No.). Status blank = keep the original status.
+- List file: columns are found **by header name** (B/L No., POL, Status in any order and any
+  column, A-C searched first; e.g. `SUR.xls` = POL, Status, B/L No.). **The Status column is
+  optional** (user rule 2026-12-11): no Status column = do everything as usual and keep every
+  status as in the file. Status blank = keep the original status.
 - If the list is a **PDF**, extract columns A-C into a CSV with the header `B/L No.,Status,POL`
   (keep the spacing in Status, e.g. `9  N`) and put that CSV in `input/` instead.
 
