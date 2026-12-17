@@ -62,6 +62,14 @@ main { max-width: 1200px; margin: 0 auto; padding: 24px 28px 60px; }
 .fld input[type=text] { width: 100%; text-transform: uppercase; }
 .shed input:focus, .fld input[type=text]:focus { outline: 2px solid var(--navy); outline-offset: -1px; }
 .note { margin: 18px 0 0; font-size: 14px; color: var(--muted); }
+.guide { margin-top: 16px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); font-size: 14px; }
+.guide > summary { padding: 10px 14px; font-weight: 700; color: var(--navy-text); cursor: pointer; }
+.guide details { border-top: 1px solid var(--line); }
+.guide details > summary { padding: 9px 14px 9px 26px; cursor: pointer; font-weight: 600; color: var(--text); }
+.guide details[open] > summary { background: rgba(44,79,124,.13); color: var(--navy-text); }
+.guide ul { margin: 6px 0 10px; padding: 0 16px 0 46px; line-height: 1.7; color: var(--text); }
+.guide code { background: rgba(44,79,124,.13); color: var(--navy-text); padding: 1px 6px; border-radius: 4px; }
+.guide .hint { margin: 0; padding: 9px 14px; border-top: 1px solid var(--line); color: #c62828; font-weight: 600; }
 button { font: 500 15px "Kanit", sans-serif; border: 0; border-radius: 5px; padding: 12px 22px; cursor: pointer;
   background: var(--navy); color: var(--on-navy); white-space: nowrap; }
 button:hover:not(:disabled) { background: var(--navy-hover); }
@@ -136,7 +144,26 @@ details summary { cursor: pointer; color: var(--muted); }
         <button id="clear" class="ghost" type="button">ลบไฟล์</button>
       </div>
     </div>
-    <p class="note">เริ่มต้นเก็บ B/L … ถึง B/L: เก็บบรรทัด PSKV ไว้ แล้วเก็บเฉพาะตั้งแต่ B/L เริ่มต้นจนถึง B/L สุดท้ายที่กำหนด (รวม sub-B/L …A, …B และบรรทัดตู้ของ B/L นั้น) ที่เหลือตัดออก · เว้นว่างช่องเริ่มต้น = ตั้งแต่ B/L แรก · เว้นว่างช่องถึง = ถึงบรรทัดสุดท้าย · เว้นว่างทั้งสองช่อง = ไม่ตัด · SHED NO.: ช่องซ้าย = B/L ที่มี Status · ช่องขวา = B/L อื่น (ว่าง = ใช้ช่องซ้ายทุก B/L) · เลือก POD แล้วใส่ค่าให้อัตโนมัติ: THLCH 2813 · THBKK 0145 / 0122 (แก้เองได้) · ท่าที่ล็อคไว้ไม่ใช้ช่องนี้: THLCH DG 2826 · BMT 0110 · SCT 0302 · LKR 0332 · UCT 0113 · THBKK ไป LAOS 0124 · POD: THLCH / THBKK ทำงานแบบเดิม (ล็อคไว้) · THUCT = ทุก B/L เปลี่ยน col 41-50 เป็น THUCTTHUCT และ SHED 0113 (ไฟล์มาเป็น THBKK) · ประมวลผลในเบราว์เซอร์ ไม่มีการอัปโหลดไฟล์ · <a href="guide.html" style="color:inherit;font-weight:600">คู่มือการใช้งาน</a></p>
+    <details class="guide">
+      <summary>📖 คู่มือ / กฎการตรวจ (กดเพื่อเปิด)</summary>
+      <details><summary>1. เก็บ B/L (ตัด)</summary><ul>
+        <li>เริ่มต้นเก็บ B/L … ถึง B/L: เก็บบรรทัด PSKV ไว้ แล้วเก็บเฉพาะตั้งแต่ B/L เริ่มต้นจนถึง B/L สุดท้ายที่กำหนด (รวม sub-B/L …A, …B และบรรทัดตู้ของ B/L นั้น) ที่เหลือตัดออก</li>
+        <li>เว้นว่างช่องเริ่มต้น = ตั้งแต่ B/L แรก · เว้นว่างช่องถึง = ถึงบรรทัดสุดท้าย · เว้นว่างทั้งสองช่อง = ไม่ตัด</li>
+      </ul></details>
+      <details><summary>2. SHED NO.</summary><ul>
+        <li>ช่องซ้าย = B/L ที่มี Status · ช่องขวา = B/L อื่น (ว่าง = ใช้ช่องซ้ายทุก B/L)</li>
+        <li>เลือก POD แล้วใส่ค่าให้อัตโนมัติ: THLCH 2813 · THBKK 0145 / 0122 (แก้เองได้)</li>
+        <li>ท่าที่ล็อคไว้ไม่ใช้ช่องนี้: THLCH DG 2826 · BMT 0110 · SCT 0302 · LKR 0332 · UCT 0113 · THBKK ไป LAOS 0124</li>
+      </ul></details>
+      <details><summary>3. POD</summary><ul>
+        <li>THLCH / THBKK ทำงานแบบเดิม (ล็อคไว้)</li>
+        <li>THUCT = ทุก B/L เปลี่ยน col 41-50 เป็น THUCTTHUCT และ SHED 0113 (ไฟล์มาเป็น THBKK)</li>
+      </ul></details>
+      <details><summary>4. คู่มือการใช้งาน</summary><ul>
+        <li><a href="guide.html">คู่มือการใช้งาน</a></li>
+      </ul></details>
+      <p class="hint">ประมวลผลในเบราว์เซอร์ ไม่มีการอัปโหลดไฟล์</p>
+    </details>
   </div>
 
   <div class="card hidden" id="result">
