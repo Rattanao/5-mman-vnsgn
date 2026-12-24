@@ -44,7 +44,7 @@ main { max-width: 1200px; margin: 0 auto; padding: 24px 28px 60px; }
 @media (max-width: 640px) { header.bar, main { padding-left: 16px; padding-right: 16px; } }
 .card { background: var(--card); border-radius: 10px; padding: 24px 26px; margin-bottom: 18px;
   box-shadow: 0 1px 3px rgba(0,0,0,.08), 0 4px 14px rgba(0,0,0,.04); }
-.form { display: grid; grid-template-columns: 1fr 1fr 1fr 1fr .8fr .8fr auto; gap: 18px; align-items: end; }
+.form { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 20px 18px; align-items: end; }
 .fld select { width: 100%; font: 17px "Sarabun", sans-serif; padding: 9px 10px; border: 1px solid var(--line);
   border-radius: 5px; background: var(--input-bg); color: var(--text); }
 .fld select:focus { outline: 2px solid var(--navy); outline-offset: -1px; }
@@ -57,7 +57,7 @@ main { max-width: 1200px; margin: 0 auto; padding: 24px 28px 60px; }
   border: 1px solid #9ca3af; border-radius: 2px; background: #efefef; color: #111; cursor: pointer; }
 .fld .fn { display: block; font-size: 12.5px; color: var(--ok); margin-top: 4px; min-height: 1em; word-break: break-all; }
 .shed { display: flex; gap: 10px; }
-.shed input, .fld input[type=text] { flex: 1; min-width: 0; font: 17px "Sarabun", sans-serif; padding: 9px 12px; border: 1px solid var(--line);
+.shed input, .fld input[type=text] { flex: 1; min-width: 72px; font: 17px "Sarabun", sans-serif; padding: 9px 12px; border: 1px solid var(--line);
   border-radius: 5px; background: var(--input-bg); color: var(--text); }
 .fld input[type=text] { width: 100%; text-transform: uppercase; }
 .shed input:focus, .fld input[type=text]:focus { outline: 2px solid var(--navy); outline-offset: -1px; }
@@ -79,6 +79,7 @@ button.sec:hover:not(:disabled) { background: #256340; }
 button.ghost { background: var(--card); color: var(--navy-text); border: 1.5px solid var(--navy-text); padding: 10.5px 20px; }
 button.ghost:hover:not(:disabled) { background: var(--bg); }
 .btns { display: flex; gap: 10px; }
+@media (min-width: 1001px) { .btns { grid-column: span 2; } }
 @media (max-width: 1000px) { .btns > button { flex: 1; } }
 .res-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
 h2 { font: 500 18px "Kanit", sans-serif; margin: 0; }
@@ -101,7 +102,7 @@ details summary { cursor: pointer; color: var(--muted); }
 </head>
 <body>
 <header class="bar"><div class="brand"><span class="logo-badge"><img src="assets/hal-logo.png" alt="Heung A Line"></span><h1>MMAN — ตัด B/L + Change Status → <span id="outName">MMAN_LCH.txt</span></h1></div>
-  <div class="by">Project by Ms. Rattana Mudlae<br>Position Import DOC.<br><span style="opacity:.75;font-size:12px">เวอร์ชัน 24/12/2026 · Status 7 N-A / 7 N-C = 7 N</span></div>
+  <div class="by">Project by Ms. Rattana Mudlae<br>Position Import DOC.<br><span style="opacity:.75;font-size:12px">เวอร์ชัน 24/12/2026 (2) · Status 7 N-A / 7 N-C = 7 N</span></div>
 </header>
 <main>
   <div class="card">
@@ -136,7 +137,7 @@ details summary { cursor: pointer; color: var(--muted); }
         <label class="lb" for="shedYes">SHED NO. (B/L ที่มี Status · B/L อื่น)</label>
         <div class="shed">
           <input id="shedYes" value="2813" maxlength="4" placeholder="2813" aria-label="Shed B/L ที่มี Status">
-          <input id="shedNo" value="" maxlength="4" placeholder="ว่าง = ใช้ช่องซ้าย" aria-label="Shed B/L อื่น (ว่าง = ใช้ช่องซ้ายทุก B/L)">
+          <input id="shedNo" value="" maxlength="4" placeholder="= ช่องซ้าย" aria-label="Shed B/L อื่น (ว่าง = ใช้ช่องซ้ายทุก B/L)">
         </div>
       </div>
       <div class="btns">
