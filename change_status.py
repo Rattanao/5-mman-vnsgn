@@ -139,8 +139,9 @@ def find_columns(headers: list) -> dict:
 
 
 def norm_status(st: str) -> str:
-    """'7 N' / '7N' / '7   N' -> '7  N' (code at col 17, flag at col 20, as in the file)."""
-    t = st.split()
+    """'7 N' / '7N' / '7   N' -> '7  N' (code at col 17, flag at col 20, as in the file).
+    A suffix after the flag is ignored ('7 N-A', '7 N-C' -> '7  N'): the same form is used by other menus."""
+    t = re.sub(r"\s*-\s*[A-Za-z]\s*$", "", st).split()
     if len(t) == 1 and len(t[0]) == 2:
         t = [t[0][0], t[0][1]]
     if len(t) == 2 and len(t[0]) == 1 and len(t[1]) == 1:

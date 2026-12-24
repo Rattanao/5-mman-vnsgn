@@ -101,7 +101,7 @@ details summary { cursor: pointer; color: var(--muted); }
 </head>
 <body>
 <header class="bar"><div class="brand"><span class="logo-badge"><img src="assets/hal-logo.png" alt="Heung A Line"></span><h1>MMAN — ตัด B/L + Change Status → <span id="outName">MMAN_LCH.txt</span></h1></div>
-  <div class="by">Project by Ms. Rattana Mudlae<br>Position Import DOC.<br><span style="opacity:.75;font-size:12px">เวอร์ชัน 11/12/2026 · ไม่มีช่อง Status ก็ทำได้</span></div>
+  <div class="by">Project by Ms. Rattana Mudlae<br>Position Import DOC.<br><span style="opacity:.75;font-size:12px">เวอร์ชัน 24/12/2026 · Status 7 N-A / 7 N-C = 7 N</span></div>
 </header>
 <main>
   <div class="card">
@@ -312,9 +312,10 @@ bindDrop("dropList", "inList", "fnList", async f => {
 });
 
 // "7 N" / "7N" / "7   N" -> "7  N" (code at col 17, flag at col 20, as in the file)
+// a suffix after the flag is ignored ("7 N-A", "7 N-C" -> "7  N"): the same form is used by other menus
 function normStatus(st) {
   if (!st.trim()) return null;
-  let t = st.trim().split(/\s+/);
+  let t = st.replace(/\s*-\s*[A-Za-z]\s*$/, "").trim().split(/\s+/);
   if (t.length === 1 && t[0].length === 2) t = [t[0][0], t[0][1]];
   if (t.length === 2 && t[0].length === 1 && t[1].length === 1) return (t[0] + "  " + t[1]).toUpperCase();
   throw new Error("Status ไม่ถูกรูปแบบ: " + st);
