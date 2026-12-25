@@ -138,6 +138,9 @@ def find_columns(headers: list) -> dict:
     return ci
 
 
+STATUS_LIKE = re.compile(r"^\d\s*[A-Za-z](\s*-\s*[A-Za-z])?$")
+
+
 def norm_status(st: str) -> str:
     """'7 N' / '7N' / '7   N' -> '7  N' (code at col 17, flag at col 20, as in the file).
     A suffix after the flag is ignored ('7 N-A', '7 N-C' -> '7  N'): the same form is used by other menus."""
@@ -149,26 +152,65 @@ def norm_status(st: str) -> str:
     raise SystemExit(f"ERROR: unrecognised Status {st!r} (expected like '9  N')")
 
 
-def read_list(path: Path) -> dict:
+def read_list(path: Path, notes: list = None) -> dict:
     """{base B/L: (status, POL, DG)}; DG = the list has a non-blank "DG" column for that B/L.
-    The Status column is optional (no column / blank = keep the status in the file)."""
+    The Status column is optional (no column / blank = keep the status in the file).
+    Heading missing or misspelled (e.g. SATAUS): column B is used when it holds statuses (user rule 2026-12-25).
+    Problems found in the list are added to `notes`."""
+    notes = [] if notes is None else notes
     if path.suffix.lower() == ".csv":
         df = pd.read_csv(path, header=0, dtype=str)
     else:
         df = pd.read_excel(path, header=0, dtype=str)
     dg_col = next((c for c in df.columns if re.sub(r"[^a-z]", "", str(c).lower()) == "dg"), None)
     ci = find_columns(list(df.columns))
-    cfg = {}
-    for _, r in df.iterrows():
+
+    def cell(v):
+        return v.strip() if isinstance(v, str) else ""
+    data = df[[bool(cell(v)) for v in df.iloc[:, ci["bl"]]]]
+
+    def vals(c):
+        return [cell(v) for v in data.iloc[:, c] if cell(v)] if 0 <= c < df.shape[1] else []
+
+    def has_status(c):
+        return any(STATUS_LIKE.match(v) for v in vals(c))
+    if not has_status(ci["status"]) and 1 not in (ci["bl"], ci["pol"]):
+        head_b = str(df.columns[1]) if df.shape[1] > 1 else ""
+        if has_status(1):
+            ci["status"] = 1
+        elif ci["status"] < 0 and vals(1):
+            notes.append(f"WARNING column B (heading {head_b!r}) has data that is not a Status: not used, statuses kept")
+    if not has_status(ci["status"]):  # statuses sit in a column that is neither headed Status nor column B
+        c = next((c for c in range(df.shape[1]) if c not in (ci["bl"], ci["pol"]) and vals(c)
+                  and all(STATUS_LIKE.match(v) for v in vals(c))), None)
+        if c is not None:
+            notes.append(f"WARNING column {c + 1} (heading {str(df.columns[c])!r}) looks like Status but is not used: "
+                         "name its heading Status and run again")
+    if ci["status"] == 1 and has_status(1) and not re.sub(r"[^a-z]", "", str(df.columns[1]).lower()).startswith("status"):
+        notes.append(f"Status read from column B (heading {str(df.columns[1])!r})")
+    cfg, dup, bad_pol = {}, [], []
+    for _, r in data.iterrows():
         bl = r.iloc[ci["bl"]]
         if not isinstance(bl, str) or not bl.strip():
             continue
         st = r.iloc[ci["status"]] if ci["status"] >= 0 else None
-        st = norm_status(st) if isinstance(st, str) and st.strip() else None
+        try:
+            st = norm_status(st) if isinstance(st, str) and st.strip() else None
+        except SystemExit as e:
+            raise SystemExit(f"{e} at B/L {bl.strip()}") from None
         pol = r.iloc[ci["pol"]]
         pol = pol.strip().upper() if isinstance(pol, str) else ""
         dg = dg_col is not None and isinstance(r[dg_col], str) and r[dg_col].strip() != ""
-        cfg[bl.strip()] = (st, pol, dg)
+        bl = bl.strip()
+        if pol and not re.match(r"^[A-Z]{2}[A-Z0-9]{3}$", pol):
+            bad_pol.append(f"{bl}={pol}")
+        if bl in cfg and cfg[bl][:2] != (st, pol):
+            dup.append(bl)
+        cfg[bl] = (st, pol, dg)
+    if bad_pol:
+        notes.append(f"WARNING POL is not a 5-letter port code: {bad_pol}")
+    if dup:
+        notes.append(f"WARNING B/L more than once in the list with different data (last row used): {dup}")
     return cfg
 
 
@@ -203,11 +245,12 @@ POD_FORCE = {"THUCT"}
 def change_status(mman: Path, lst: Path, out: Path, shed: str, pod: str = "", shed_no: str = "") -> dict:
     """shed = SHED NO. for B/Ls with a Status, shed_no = for the other B/Ls (blank = shed)."""
     shed_no = (shed_no or "").strip() or shed
-    cfg = read_list(lst)
+    list_notes = []
+    cfg = read_list(lst, list_notes)
     raw = mman.read_bytes()
     parts = [p.decode(ENC) for p in re.split(rb"(\r\n|\n)", raw)]  # keep original line endings
 
-    rep = {"bl_lines": 0, "sheds": Counter(), "dg": [], "with_status": [], "status_lines": Counter(),
+    rep = {"list_notes": list_notes, "bl_lines": 0, "sheds": Counter(), "dg": [], "with_status": [], "status_lines": Counter(),
            "pg_to_px": [], "not_in_list": [], "no_pol": [], "layout_warn": [],
            "names": {"changed": [], "same": [], "transit": [], "differ": []}, "transit_ctry": [], "transit_no_ctry": [], "cleared": [], "o_to_5": []}
     ports = Counter(p[COL_PORT:COL_PORT + 5] for p in parts if BL_RE.match(p) and p[COL_PORT:COL_PORT + 5].strip())
@@ -337,6 +380,8 @@ def main():
         return 1
 
     print(f"MMAN : {mman}\nLIST : {lst}\nOUT  : {out}")
+    for n in rep["list_notes"]:
+        print(n)
     print(f"B/L lines edited : {rep['bl_lines']}  (shed " + ", ".join(f"{k} x{v}" for k, v in rep["sheds"].items()) + ")")
     print(f"DG B/L           : {rep['dg'] or 'none'}")
     print("Status set       : " + (", ".join(f"{k.strip()!r} x{v}" for k, v in rep["status_lines"].items()) or "none"))

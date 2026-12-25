@@ -88,6 +88,7 @@ h2 { font: 500 18px "Kanit", sans-serif; margin: 0; }
 .stat .n { font-size: 22px; font-weight: 600; }
 .stat .l { font-size: 12.5px; color: var(--muted); }
 .warn { background: var(--warn-soft); color: var(--warn); border-radius: 8px; padding: 10px 12px; margin-bottom: 10px; }
+.fld .fn.bad { color: var(--warn); font-weight: 600; }
 .okmsg { background: var(--ok-soft); color: var(--ok); border-radius: 8px; padding: 10px 12px; margin-bottom: 10px; }
 .tbl-wrap { overflow-x: auto; }
 table { border-collapse: collapse; width: 100%; font-size: 13.5px; }
@@ -102,7 +103,7 @@ details summary { cursor: pointer; color: var(--muted); }
 </head>
 <body>
 <header class="bar"><div class="brand"><span class="logo-badge"><img src="assets/hal-logo.png" alt="Heung A Line"></span><h1>MMAN — ตัด B/L + Change Status → <span id="outName">MMAN_LCH.txt</span></h1></div>
-  <div class="by">Project by Ms. Rattana Mudlae<br>Position Import DOC.<br><span style="opacity:.75;font-size:12px">เวอร์ชัน 24/12/2026 (2) · Status 7 N-A / 7 N-C = 7 N</span></div>
+  <div class="by">Project by Ms. Rattana Mudlae<br>Position Import DOC.<br><span style="opacity:.75;font-size:12px">เวอร์ชัน 25/12/2026 · อ่าน Status จากคอลัมน์ B ได้</span></div>
 </header>
 <main>
   <div class="card">
@@ -160,7 +161,11 @@ details summary { cursor: pointer; color: var(--muted); }
         <li>THLCH / THBKK ทำงานแบบเดิม (ล็อคไว้)</li>
         <li>THUCT = ทุก B/L เปลี่ยน col 41-50 เป็น THUCTTHUCT และ SHED 0113 (ไฟล์มาเป็น THBKK)</li>
       </ul></details>
-      <details><summary>4. คู่มือการใช้งาน</summary><ul>
+      <details><summary>4. ไฟล์ STATUS</summary><ul>
+        <li>หัวตาราง Status หายหรือสะกดผิด = อ่านจากคอลัมน์ B เมื่อมีข้อมูล Status (เช่น 7 N, 9 N)</li>
+        <li>เตือนเมื่อ: คอลัมน์ B ไม่ใช่ Status · POL ไม่ใช่รหัส 5 ตัว · B/L ซ้ำแต่ข้อมูลไม่เหมือนกัน · Status ผิดรูปแบบ (ไม่ทำต่อจนกว่าจะแก้ไฟล์)</li>
+      </ul></details>
+      <details><summary>5. คู่มือการใช้งาน</summary><ul>
         <li><a href="guide.html">คู่มือการใช้งาน</a></li>
       </ul></details>
       <p class="hint">ประมวลผลในเบราว์เซอร์ ไม่มีการอัปโหลดไฟล์</p>
@@ -265,6 +270,7 @@ function fixNames(line) {
   out = setAt(out, NAME.N_FULL, nw.padEnd(NAME.W_FULL));
   return [out, out === line ? "same" : "changed"];
 }
+let listNotes = [], listInfo = "";  // problems found in the STATUS file / where Status was read from
 let txtBuf = null, listRows = null, outBytes = null, cutBuf = null;
 const $ = id => document.getElementById(id);
 
@@ -275,8 +281,8 @@ function bindDrop(dropId, inputId, fnId, onFile) {
   ["dragleave", "drop"].forEach(e => d.addEventListener(e, ev => { ev.preventDefault(); d.classList.remove("over"); }));
   d.addEventListener("drop", ev => ev.dataTransfer.files[0] && handle(ev.dataTransfer.files[0]));
   async function handle(f) {
-    try { await onFile(f); $(fnId).textContent = f.name; d.classList.add("done"); }
-    catch (e) { $(fnId).textContent = "อ่านไฟล์ไม่ได้: " + e.message; d.classList.remove("done"); }
+    try { await onFile(f); $(fnId).textContent = f.name; $(fnId).classList.remove("bad"); d.classList.add("done"); }
+    catch (e) { $(fnId).textContent = "อ่านไฟล์ไม่ได้: " + e.message; $(fnId).classList.add("bad"); d.classList.remove("done"); }
     $("run").disabled = !(txtBuf && listRows);
     $("dl").classList.add("hidden");
   }
@@ -284,6 +290,7 @@ function bindDrop(dropId, inputId, fnId, onFile) {
 
 bindDrop("dropTxt", "inTxt", "fnTxt", async f => { txtBuf = new Uint8Array(await f.arrayBuffer()); });
 bindDrop("dropList", "inList", "fnList", async f => {
+  listRows = null; listNotes = []; listInfo = "";  // a file that cannot be read must not leave the old list in use
   const buf = await f.arrayBuffer();
   const wb = /\.csv$/i.test(f.name) ? XLSX.read(new TextDecoder().decode(buf), { type: "string", raw: true })
                                      : XLSX.read(buf, { type: "array" });
@@ -301,19 +308,39 @@ bindDrop("dropList", "inList", "fnList", async f => {
   let ci = { bl: find("bl"), st: find("status"), pol: find("pol") };
   const dgCol = head.indexOf("dg");  // SUR form has a DG column ("DG:3  UN:1245")
   if (ci.bl < 0 || ci.pol < 0) ci = { bl: 0, st: 1, pol: 2 };
-  const cfg = {};
-  rows.slice(1).forEach(r => {
-    const bl = String(r[ci.bl] || "").trim();
-    if (!bl) return;
-    const st = ci.st >= 0 ? normStatus(String(r[ci.st] || "")) : null;
-    cfg[bl] = { status: st, pol: String(r[ci.pol] || "").trim().toUpperCase(), dg: dgCol >= 0 && String(r[dgCol] || "").trim() !== "" };
+  // heading missing or misspelled (e.g. SATAUS): column B is the Status column when it holds statuses (user rule 2026-12-25)
+  const data = rows.slice(1).filter(r => String(r[ci.bl] || "").trim());
+  const vals = c => data.map(r => String(r[c] || "").trim()).filter(Boolean);
+  const hasStatus = c => c >= 0 && vals(c).some(v => STATUS_LIKE.test(v));
+  const headB = String((rows[0] || [])[1] || "").trim() || "ว่าง";
+  if (!hasStatus(ci.st) && ci.bl !== 1 && ci.pol !== 1) {
+    if (hasStatus(1)) ci.st = 1;
+    else if (ci.st < 0 && vals(1).length) listNotes.push(`คอลัมน์ B (หัวตาราง: ${headB}) มีข้อมูลแต่ไม่ใช่ Status จึงไม่ได้ใช้ (คง Status เดิม)`);
+  }
+  if (!hasStatus(ci.st)) {  // statuses sit in a column that is neither headed Status nor column B
+    const c = (rows[0] || []).findIndex((_, i) => i !== ci.bl && i !== ci.pol && vals(i).length && vals(i).every(v => STATUS_LIKE.test(v)));
+    if (c >= 0) listNotes.push(`พบข้อมูลคล้าย Status ในคอลัมน์ ${XLSX.utils.encode_col(c)} (หัวตาราง: ${String(rows[0][c]).trim() || "ว่าง"}) แต่ไม่ได้ใช้ แก้หัวตารางเป็น Status แล้วใส่ไฟล์ใหม่`);
+  }
+  if (ci.st === 1 && hasStatus(1) && !head[1]?.startsWith("status")) listInfo = `อ่าน Status จากคอลัมน์ B (หัวตาราง: ${headB})`;
+  const cfg = {}, dup = [], badPol = [];
+  data.forEach(r => {
+    const bl = String(r[ci.bl]).trim();
+    let st = null;
+    try { if (ci.st >= 0) st = normStatus(String(r[ci.st] || "")); } catch (e) { throw new Error(e.message + " (" + bl + ")"); }
+    const row = { status: st, pol: String(r[ci.pol] || "").trim().toUpperCase(), dg: dgCol >= 0 && String(r[dgCol] || "").trim() !== "" };
+    if (row.pol && !/^[A-Z]{2}[A-Z0-9]{3}$/.test(row.pol)) badPol.push(`${bl}=${row.pol}`);
+    if (cfg[bl] && (cfg[bl].status !== st || cfg[bl].pol !== row.pol)) dup.push(bl);
+    cfg[bl] = row;
   });
+  if (badPol.length) listNotes.push("POL ไม่ถูกรูปแบบ (ต้องเป็นรหัส 5 ตัว เช่น KRPUS): " + badPol.join(", "));
+  if (dup.length) listNotes.push("B/L ซ้ำในไฟล์ STATUS แต่ข้อมูลไม่เหมือนกัน (ใช้แถวล่างสุด): " + dup.join(", "));
   if (!Object.keys(cfg).length) throw new Error("ไม่พบข้อมูล B/L No. / POL ในไฟล์ STATUS");
   listRows = cfg;
 });
 
 // "7 N" / "7N" / "7   N" -> "7  N" (code at col 17, flag at col 20, as in the file)
 // a suffix after the flag is ignored ("7 N-A", "7 N-C" -> "7  N"): the same form is used by other menus
+const STATUS_LIKE = /^\d\s*[A-Za-z](\s*-\s*[A-Za-z])?$/;
 function normStatus(st) {
   if (!st.trim()) return null;
   let t = st.replace(/\s*-\s*[A-Za-z]\s*$/, "").trim().split(/\s+/);
@@ -447,6 +474,8 @@ function render(rep, changed, previews, shed) {
   ].map(([n, l]) => `<div class="stat"><div class="n">${n}</div><div class="l">${esc(l)}</div></div>`).join("");
   const cutTxt = rep.cut ? `ตัดออก ${rep.cut.removed} บรรทัด (${rep.cut.total} → ${rep.cut.kept} บรรทัด) · ` : "ไม่ได้ตัด (ไม่ได้ระบุ B/L) · ";
   let msgs = `<div class="okmsg">${cutTxt}ขนาดไฟล์ ${outBytes.length.toLocaleString()} ไบต์ · Status: ${esc(statusTxt)}${rep.pg.length ? " · PG→PX: " + rep.pg.join(", ") : ""}</div>`;
+  if (listInfo) msgs += `<div class="okmsg">${esc(listInfo)}</div>`;
+  for (const n of listNotes) msgs += `<div class="warn">⚠ ${esc(n)}</div>`;
   if (rep.notInList.length) msgs += `<div class="warn">B/L ไม่อยู่ในรายการ (ไม่ได้แก้): ${rep.notInList.join(", ")}</div>`;
   if (rep.noPol.length) msgs += `<div class="warn">B/L ไม่มี POL: ${rep.noPol.join(", ")}</div>`;
   msgs += `<div class="okmsg">ท่าเรือ col 41-45: ${esc(rep.port || "-")} · ชื่อตาม col 1672: แก้ ${rep.names.changed.length} B/L${rep.names.changed.length ? " (" + rep.names.changed.join(", ") + ")" : ""} · ตรงอยู่แล้ว ${rep.names.same.length} B/L</div>`;

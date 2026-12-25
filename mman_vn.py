@@ -115,6 +115,8 @@ def main():
     if rep["bl_lines"] == 0:
         sys.exit("ERROR: no B/L in the MMAN file matches the list - check that the list belongs to this vessel")
     print(f"MMAN : {mman}\nLIST : {lst}\nOUT  : {out}")
+    for n in rep["list_notes"]:
+        print(n)
     print(f"Cut              : removed {removed} lines ({total} -> {total - removed}), kept B/L {a.bl.upper() or 'first B/L'} to {a.to.upper() or 'last line'}")
     print(f"B/L lines edited : {rep['bl_lines']}  (with Status: {len(rep['with_status'])})")
     print(f"SHED NO. given   : B/L with Status {shed_yes}, other B/L {shed_no}")

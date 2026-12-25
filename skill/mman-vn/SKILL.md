@@ -20,6 +20,8 @@ broke CRLF).
   column, A-C searched first; e.g. `SUR.xls` = POL, Status, B/L No.). **The Status column is
   optional** (user rule 2026-12-11): no Status column = do everything as usual and keep every
   status as in the file. Status blank = keep the original status.
+  **Status heading missing or misspelled** (e.g. `SATAUS`): column B is read when it holds statuses (user rule
+  2026-12-25). Any other problem in the list is printed as WARNING / ERROR: tell the user.
   A suffix `-A` / `-C` is ignored: `7 N-A`, `7 N-C` = `7  N` (user rule 2026-12-24, one form shared with other menus).
 - If the list is a **PDF**, extract columns A-C into a CSV with the header `B/L No.,Status,POL`
   (keep the spacing in Status, e.g. `9  N`) and put that CSV in `input/` instead.
